@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profi Leszabo Multi-Board v6.0 - Attilabmr</title>
+    <style>
+        :root { --p: #003366; --s: #27ae60; --bg: #f4f7f6; --danger: #c0392b; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); padding: 20px; font-size: 14px; }
+        .container { max-width: 1100px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; border-top: 5px solid var(--p); position: relative; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 10px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        button { cursor: pointer; border: none; border-radius: 5px; font-weight: bold; transition: 0.3s; padding: 12px; }
+        .btn-add { background: var(--p); color: white; }
+        .btn-calc { background: var(--s); color: white; width: 100%; font-size: 1.2em; margin-top: 10px; }
+        .btn-pdf { background: var(--danger); color: white; margin-top: 10px; width: 100%; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background: #eee; }
+
+        .board-container { margin-top: 30px; background: white; padding: 20px; border: 2px solid #333; position: relative; page-break-after: always; }
+        .board-container::after {
+            content: "© ATTILABMR - PROFESSZIONÁLIS LESZABÓ";
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-30deg);
+            font-size: 40px; font-weight: bold; color: rgba(0, 0, 0, 0.06); white-space: nowrap; pointer-events: none; z-index: 0;
+        }
+
+        .canvas-wrap { text-align: center; overflow: auto; background: #eee; padding: 10px; border-radius: 5px; position: relative; z-index: 1; }
+        canvas { background: #fff; border: 1px solid #000; margin-top: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.2); }
+        
+        .stock-tag { background: #fff3bf; padding: 5px 10px; border-radius: 4px; display: inline-block; margin: 2px; border: 1px solid #e5d37e; }
+        .abs-box { background: #f9f9f9; padding: 10px; border: 1px solid #ddd; border-radius: 5px; margin-top: 10px; }
+        .info-box { font-size: 12px; background: #e8f4fd; padding: 15px; border-left: 5px solid #3498db; margin-bottom: 20px; }
+        .footer-copyright { font-size: 11px; text-align: center; margin-top: 40px; color: #7f8c8d; line-height: 1.6; border-top: 1px solid #ccc; padding-top: 20px; }
+
+        @media print {
+            .no-print, button { display: none !important; }
+            body { background: white; padding: 0; }
+            .card { box-shadow: none; border: none; margin-bottom: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <div style="display:flex; justify-content: space-between; align-items: center;">
+            <h2>📐 Profi Leszabó Multi-Board v6.0</h2>
+            <div style="text-align: right; font-size: 12px;">
+                <strong>Horvat Attila (Attilabmr)</strong><br>
+                📞 +40 742 760 959 | 📧 attilabmr@gmail.com
+            </div>
+        </div>
+        <div class="info-box">
+            <strong>HU:</strong> Adja meg a tábla adatait. A <b>Szélvágás</b> levonódik a tiszta táblaméretből!<br>
+            <strong>EN:</strong> Enter board data. <b>Trim Edge</b> is deducted from the raw board size!
+        </div>
+        <div class="grid">
+            <div>
+                <label><strong>Megrendelő / Project:</strong></label>
+                <input type="text" id="clientName" placeholder="Pl: Kovács Bútor" oninput="updateClientDisplay()">
+            </div>
+            <div>
+                <label><strong>Anyag Színe / Material:</strong></label>
+                <input type="text" id="boardType" placeholder="Pl: Fehér Tölgy">
+            </div>
+            <div>
+                <label><strong>Fűrészlap / Kerf (mm):</strong></label>
+                <input type="number" id="kerfVal" value="4">
+            </div>
+            <div>
+                <label><strong>Szélvágás / Trim (mm):</strong></label>
+                <input type="number" id="trimVal" value="10" title="Körbevágás a tábla széleitől">
+            </div>
+        </div>
+    </div>
+
+    <div class="card no-print">
+        <h3>🏠 Raktár / Stock</h3>
+        <div class="grid">
+            <input type="number" id="sL" placeholder="Hossz (mm)">
+            <input type="number" id="sW" placeholder="Szélesség (mm)">
+            <input type="number" id="sQty" placeholder="Db" value="1">
+            <button class="btn-add" onclick="addStock()">HOZZÁADÁS</button>
+        </div>
+        <div id="stock-list"></div>
+    </div>
+
+    <div class="card no-print">
+        <h3>➕ Új Alkatrész / New Part</h3>
+        <div class="grid">
+            <input type="number" id="pL" placeholder="Hossz (mm)">
+            <input type="number" id="pW" placeholder="Szélesség (mm)">
+            <input type="number" id="pQty" placeholder="Db" value="1">
+            <select id="pGrain">
+                <option value="1">Szálirány: VAN</option>
+                <option value="0">Szálirány: NINCS</option>
+            </select>
+        </div>
+        <div class="abs-box">
+            <strong>ABS Beállítás:</strong> <input type="text" id="absType" placeholder="Vastagság/Szín">
+            <div class="grid" style="margin-top:5px;">
+                <label><input type="checkbox" id="absH1"> Hossz1</label>
+                <label><input type="checkbox" id="absH2"> Hossz2</label>
+                <label><input type="checkbox" id="absSz1"> Szél1</label>
+                <label><input type="checkbox" id="absSz2"> Szél2</label>
+            </div>
+        </div>
+        <button class="btn-add" onclick="addPart()" style="margin-top:10px; background:#34495e;">LISTÁHOZ AD</button>
+    </div>
+
+    <div class="card">
+        <h3>📋 Lista: <span id="displayClient">...</span> (<span id="displayBoardType">...</span>)</h3>
+        <table id="partTable">
+            <thead>
+                <tr><th>Méret</th><th>Db</th><th>Szál</th><th>ABS</th><th>Törlés</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <button class="btn-calc no-print" onclick="generateLayout()">🚀 TERV GENERÁLÁSA</button>
+    </div>
+    
+    <div id="results-area"></div>
+    <div id="summary-area" class="card" style="display:none; background: #fffde7;"></div>
+
+    <div class="card no-print">
+        <button class="btn-pdf" onclick="window.print()">💾 PDF MENTÉS / NYOMTATÁS</button>
+        <button style="background:#0075eb; color:white; margin-top:10px; width:100%;" onclick="window.location.href='https://revolut.me'">☕ Támogatás (Revolut)</button>
+        <div style="font-size: 11px; margin-top: 15px; color: #333; border: 1px dashed #0075eb; padding: 10px; border-radius: 5px;">
+            <strong>REVOLUT SZÁMLA ADATOK:</strong><br>
+            Név: <b>Horvat Attila</b><br>
+            Pénztárca refsorszám: <b>69743086</b><br>
+            Telefonszám: <b>+40 742 760 959</b>
+        </div>
+    </div>
+
+    <div class="footer-copyright">
+        <strong>© 2024-2026 PROFESSZIONÁLIS LESZABÓ PROGRAM.</strong><br>
+        Fejlesztő: <strong>Horvat Attila (Attilabmr)</strong> | Tel: +40 742 760 959 | Email: attilabmr@gmail.com<br><br>
+        <strong>NYILATKOZAT:</strong> Ingyenesen használható szoftver. A fejlesztő nem vállal felelősséget a vágási hibákért vagy nem rendeltetésszerű használatért!
+    </div>
+</div>
+
+<script>
+    let partsList = [], stockList = [];
+    const DEFAULT_L = 2800, DEFAULT_W = 2070;
+
+    function updateClientDisplay() {
+        document.getElementById('displayClient').innerText = document.getElementById('clientName').value || '...';
+        document.getElementById('displayBoardType').innerText = document.getElementById('boardType').value || '...';
+    }
+
+    function addStock() {
+        const l = parseFloat(document.getElementById('sL').value), w = parseFloat(document.getElementById('sW').value), q = parseInt(document.getElementById('sQty').value);
+        if(l && w && q) { stockList.push({l, w, q}); updateStockUI(); document.getElementById('sL').value=''; document.getElementById('sW').value=''; }
+    }
+
+    function updateStockUI() {
+        const div = document.getElementById('stock-list');
+        div.innerHTML = stockList.map((s, i) => `<span class="stock-tag">📦 ${s.l}x${s.w} (${s.q}db) <button onclick="stockList.splice(${i},1);updateStockUI()" style="background:none;color:red;padding:0;">X</button></span>`).join('');
+    }
+
+    function addPart() {
+        const l = parseFloat(document.getElementById('pL').value), w = parseFloat(document.getElementById('pW').value), q = parseInt(document.getElementById('pQty').value);
+        if(!l || !w || !q) return alert("Hiba: Hiányzó méretek!");
+        partsList.push({ l, w, q, grain: document.getElementById('pGrain').value == "1", abs: { h1: document.getElementById('absH1').checked, h2: document.getElementById('absH2').checked, sz1: document.getElementById('absSz1').checked, sz2: document.getElementById('absSz2').checked, type: document.getElementById('absType').value || '-' } });
+        updateTable(); document.getElementById('pL').value=''; document.getElementById('pW').value='';
+    }
+
+    function updateTable() {
+        updateClientDisplay();
+        const tbody = document.querySelector('#partTable tbody');
+        tbody.innerHTML = partsList.map((p, i) => `<tr><td>${p.l}x${p.w}</td><td>${p.q}</td><td>${p.grain?'Igen':'Nem'}</td><td>${p.abs.type}</td><td><button onclick="partsList.splice(${i},1);updateTable()">❌</button></td></tr>`).join('');
+    }
+
+    function generateLayout() {
+        const container = document.getElementById('results-area'); container.innerHTML = '';
+        const kerf = parseFloat(document.getElementById('kerfVal').value) || 0;
+        const trim = parseFloat(document.getElementById('trimVal').value) || 0;
+        
+        let remaining = [];
+        partsList.forEach(p => { for(let i=0; i<p.q; i++) remaining.push({...p}); });
+
+        let currentStock = JSON.parse(JSON.stringify(stockList));
+        if (currentStock.length === 0) currentStock.push({l: DEFAULT_L, w: DEFAULT_W, q: 1000});
+
+        let bIdx = 1, tArea = 0, pArea = 0, cLen = 0, aLen = 0;
+
+        while(remaining.length > 0 && currentStock.some(s => s.q > 0)) {
+            let stock = currentStock.find(s => s.q > 0);
+            // Szélvágás alkalmazása a táblaméretre
+            const usableL = stock.l - (2 * trim);
+            const usableW = stock.w - (2 * trim);
+
+            let result = pack(usableL, usableW, remaining, kerf);
+            drawBoard(bIdx, stock.l, stock.w, result.placed, result.unusedSpaces, trim);
+            
+            tArea += (stock.l * stock.w);
+            result.placed.forEach(p => {
+                pArea += (p.w * p.h); cLen += (p.w + p.h + kerf);
+                if(p.info.abs.h1) aLen += p.w; if(p.info.abs.h2) aLen += p.w; if(p.info.abs.sz1) aLen += p.h; if(p.info.abs.sz2) aLen += p.h;
+            });
+            remaining = result.notPlaced; stock.q--; bIdx++;
+        }
+
+        const wPer = tArea > 0 ? (((tArea - pArea) / tArea) * 100).toFixed(2) : 0;
+        document.getElementById('summary-area').innerHTML = `<h3>Összesítő Statisztika</h3><p>Táblák: ${bIdx - 1} db | Tiszta vágáshossz: ${(cLen / 1000).toFixed(2)} m | ABS igény: ${(aLen / 1000).toFixed(2)} m | Veszteség: ${wPer}%</p>`;
+        document.getElementById('summary-area').style.display = 'block';
+        if(remaining.length > 0) container.innerHTML += `<div class="card" style="color:red">HIÁNY: ${remaining.length} db nem fért fel!</div>`;
+    }
+
+    function pack(bL, bW, parts, kerf) {
+        let placed = [], notPlaced = [], spaces = [{x:0, y:0, w:bL, h:bW}];
+        parts.forEach(p => {
+            let found = false;
+            spaces.sort((a,b) => (a.y - b.y) || (a.x - b.x));
+            for(let i=0; i<spaces.length; i++) {
+                let s = spaces[i];
+                if(p.l <= s.w && p.w <= s.h) { placed.push({x:s.x, y:s.y, w:p.l, h:p.w, info: p}); split(spaces, i, p.l, p.w, kerf); found = true; break; }
+                else if(!p.grain && p.w <= s.w && p.l <= s.h) { placed.push({x:s.x, y:s.y, w:p.w, h:p.l, info: p}); split(spaces, i, p.w, p.l, kerf); found = true; break; }
+            }
+            if(!found) notPlaced.push(p);
+        });
+        return {placed, notPlaced, unusedSpaces: spaces};
+    }
+
+    function split(spaces, i, pw, ph, kerf) {
+        let s = spaces.splice(i, 1)[0];
+        if (s.w - pw > kerf) spaces.push({x: s.x + pw + kerf, y: s.y, w: s.w - pw - kerf, h: ph});
+        if (s.h - ph > kerf) spaces.push({x: s.x, y: s.y + ph + kerf, w: s.w, h: s.h - ph - kerf});
+    }
+
+    function drawBoard(idx, L, W, placed, unused, trim) {
+        const area = document.getElementById('results-area');
+        const div = document.createElement('div');
+        div.className = 'board-container';
+        div.innerHTML = `<strong>${idx}. Tábla (${L}x${W} mm)</strong> | Ügyfél: ${document.getElementById('clientName').value || '...'} | Szélvágás: ${trim}mm <div class="canvas-wrap"><canvas id="c${idx}"></canvas></div>`;
+        area.appendChild(div);
+        const canvas = document.getElementById(`c${idx}`), ctx = canvas.getContext('2d'), scale = Math.min(900/L, 550/W);
+        canvas.width = L*scale; canvas.height = W*scale;
+
+        // Szélvágás jelölése (szürke keret)
+        ctx.fillStyle = "#ffebee"; ctx.fillRect(0,0,L*scale,W*scale);
+        ctx.clearRect(trim*scale, trim*scale, (L-2*trim)*scale, (W-2*trim)*scale);
+
+        placed.forEach(p => {
+            const rx = (p.x + trim) * scale, ry = (p.y + trim) * scale;
+            ctx.fillStyle = "#f1f1f1"; ctx.fillRect(rx, ry, p.w*scale, p.h*scale);
+            ctx.strokeStyle = "#333"; ctx.setLineDash([]); ctx.strokeRect(rx, ry, p.w*scale, p.h*scale);
+            ctx.strokeStyle = "red"; ctx.lineWidth = 2;
+            if(p.info.abs.h1) { ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + p.w*scale, ry); ctx.stroke(); }
+            if(p.info.abs.h2) { ctx.beginPath(); ctx.moveTo(rx, ry + p.h*scale); ctx.lineTo(rx + p.w*scale, ry + p.h*scale); ctx.stroke(); }
+            if(p.info.abs.sz1) { ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx, ry + p.h*scale); ctx.stroke(); }
+            if(p.info.abs.sz2) { ctx.beginPath(); ctx.moveTo(rx + p.w*scale, ry); ctx.lineTo(rx + p.w*scale, ry + p.h*scale); ctx.stroke(); }
+            ctx.fillStyle = "#000"; ctx.font = "bold 9px Arial"; ctx.fillText(`${p.w}x${p.h}`, rx+3, ry+12);
+        });
+
+        unused.forEach(s => {
+            if(s.w > 5) {
+                const rx = (s.x + trim)*scale, ry = (s.y + trim)*scale;
+                ctx.strokeStyle = "#aaa"; ctx.setLineDash([2,2]); ctx.strokeRect(rx, ry, s.w*scale, s.h*scale);
+                ctx.fillStyle = "#999"; ctx.font = "7px Arial"; ctx.fillText(`${Math.round(s.w)}x${Math.round(s.h)}`, rx+2, ry+8);
+            }
+        });
+    }
+</script>
+</body>
+</html>
